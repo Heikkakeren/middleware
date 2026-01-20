@@ -1,0 +1,40 @@
+# .gitignore untuk Next.js + Prisma
+# Dependencies
+node_modules/
+.next/
+.out/
+
+# Environment variables
+.env*.local
+.env
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Prisma
+prisma/migrations/dev.db
+
+# Production
+build/
+dist/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Testing
+coverage/
+.nyc_output/
