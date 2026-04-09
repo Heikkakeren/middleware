@@ -1,0 +1,541 @@
+import { useState, useEffect } from 'react';
+import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/router';
+import { 
+  FaArrowLeft, FaSearch, FaFilter, FaMotorcycle, 
+  FaShoppingCart, FaHeart, FaList, FaTh, 
+  FaEdit, FaEye, FaSort, FaSortUp, FaSortDown 
+} from 'react-icons/fa';
+
+export default function UserMotorcyclesPage() {
+  const { data: session, status } = useSession();
+  const router = useRouter();
+  
+  const [motorcycles, setMotorcycles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterBrand, setFilterBrand] = useState('');
+  const [priceRange, setPriceRange] = useState({ min: '', max: '' });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pagination, setPagination] = useState({});
+  const [favorites, setFavorites] = useState([]);
+  const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'table'
+  const [sortConfig, setSortConfig] = useState({
+    key: 'createdAt',
+    direction: 'desc'
+  });
+
+  // Auth check
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      router.push('/dashboard/login');
+    } else if (session?.user?.role !== 'USER') {
+      router.push('/dashboard');
+    }
+  }, [session, status, router]);
+
+  // Load motorcycles and favorites
+  useEffect(() => {
+    if (status === 'authenticated' && session?.user?.id) {
+      fetchMotorcycles();
+      loadFavorites();
+    }
+  }, [status, session, currentPage, searchTerm, filterBrand, priceRange]);
+
+  const fetchMotorcycles = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      const params = new URLSearchParams();
+      params.append('page', currentPage);
+      params.append('limit', viewMode === 'table' ? 20 : 12);
+      
+      if (searchTerm) params.append('search', searchTerm);
+      if (filterBrand) params.append('brand', filterBrand);
+      if (priceRange.min) params.append('minPrice', priceRange.min);
+      if (priceRange.max) params.append('maxPrice', priceRange.max);
+      
+      const response = await fetch(`/api/motorcycles?${params.toString()}`);
+      if (!response.ok) throw new Error('Failed to fetch motorcycles');
+      
+      const data = await response.json();
+      setMotorcycles(data.motorcycles || []);
+      setPagination(data.pagination || {});
+    } catch (err) {
+      console.error('Error fetching motorcycles:', err);
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadFavorites = async () => {
+    try {
+      const response = await fetch('/api/user/favorites');
+      if (response.ok) {
+        const data = await response.json();
+        setFavorites(data.favorites?.map(f => f.motorcycleId) || []);
+      }
+    } catch (err) {
+      console.error('Error loading favorites:', err);
+    }
+  };
+
+  const toggleFavorite = async (motorcycleId) => {
+    try {
+      const response = await fetch('/api/user/favorites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ motorcycleId }),
+      });
+
+      if (response.ok) {
+        setFavorites(prev =>
+          prev.includes(motorcycleId)
+            ? prev.filter(id => id !== motorcycleId)
+            : [...prev, motorcycleId]
+        );
+      }
+    } catch (err) {
+      console.error('Error toggling favorite:', err);
+    }
+  };
+
+  const handleOrderNow = (motorcycleId) => {
+    router.push(`/dashboard/user/order/${motorcycleId}`);
+  };
+
+  const handleViewDetails = (motorcycleId) => {
+    router.push(`/motorcycles/${motorcycleId}`);
+  };
+
+  const formatPrice = (price) => {
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    }).format(price);
+  };
+
+  const handleSort = (key) => {
+    let direction = 'asc';
+    if (sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+    
+    // Sort the data
+    const sortedData = [...motorcycles].sort((a, b) => {
+      if (a[key] < b[key]) return direction === 'asc' ? -1 : 1;
+      if (a[key] > b[key]) return direction === 'asc' ? 1 : -1;
+      return 0;
+    });
+    setMotorcycles(sortedData);
+  };
+
+  const getSortIcon = (key) => {
+    if (sortConfig.key !== key) return <FaSort className="text-gray-400 ml-1" />;
+    return sortConfig.direction === 'asc' 
+      ? <FaSortUp className="text-blue-600 ml-1" /> 
+      : <FaSortDown className="text-blue-600 ml-1" />;
+  };
+
+  if (status === 'loading') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Navigation */}
+      <nav className="bg-gradient-to-r from-blue-900 to-blue-800 text-white shadow-lg">
+        <div className="container mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-2">
+                <FaMotorcycle className="text-2xl text-blue-300" />
+                <span className="text-xl font-bold">Motor<span className="text-blue-300">Rider</span></span>
+              </div>
+              <div className="hidden md:flex space-x-6">
+                <a href="/dashboard/user" className="hover:text-blue-300">Dashboard</a>
+                <a href="/dashboard/user/motorcycles" className="text-blue-300 font-semibold">Motorcycles</a>
+                <a href="/dashboard/user/my-orders" className="hover:text-blue-300">My Orders</a>
+                <a href="/dashboard/user/profile" className="hover:text-blue-300">Profile</a>
+              </div>
+            </div>
+            <div className="flex items-center space-x-4">
+              <span className="text-sm">{session?.user?.email}</span>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      <div className="container mx-auto px-6 py-8">
+        {/* Header */}
+        <div className="flex justify-between items-center mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-800">Browse Motorcycles</h1>
+            <p className="text-gray-600 mt-2">Explore our amazing collection of motorcycles</p>
+          </div>
+          
+          {/* View Mode Toggle */}
+          <div className="flex items-center space-x-4">
+            <div className="bg-white rounded-lg shadow p-1 flex">
+              <button
+                onClick={() => setViewMode('grid')}
+                className={`p-2 rounded ${viewMode === 'grid' ? 'bg-blue-100 text-blue-600' : 'text-gray-600'}`}
+              >
+                <FaTh className="text-lg" />
+              </button>
+              <button
+                onClick={() => setViewMode('table')}
+                className={`p-2 rounded ${viewMode === 'table' ? 'bg-blue-100 text-blue-600' : 'text-gray-600'}`}
+              >
+                <FaList className="text-lg" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Search and Filter Bar */}
+        <div className="bg-white rounded-xl shadow-lg p-6 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="md:col-span-2">
+              <div className="relative">
+                <FaSearch className="absolute left-3 top-3 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search motorcycles..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+            </div>
+            
+            <div>
+              <select
+                value={filterBrand}
+                onChange={(e) => setFilterBrand(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                <option value="">All Brands</option>
+                <option value="Honda">Honda</option>
+                <option value="Yamaha">Yamaha</option>
+                <option value="Suzuki">Suzuki</option>
+                <option value="Kawasaki">Kawasaki</option>
+              </select>
+            </div>
+            
+            <div className="flex gap-2">
+              <button
+                onClick={fetchMotorcycles}
+                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg"
+              >
+                <FaFilter className="inline mr-2" />
+                Apply
+              </button>
+              <button
+                onClick={() => {
+                  setSearchTerm('');
+                  setFilterBrand('');
+                  setPriceRange({ min: '', max: '' });
+                }}
+                className="flex-1 bg-gray-600 hover:bg-gray-700 text-white py-2 px-4 rounded-lg"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Error Message */}
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-600 p-4 rounded-lg mb-6">
+            Error: {error}
+          </div>
+        )}
+
+        {/* Loading */}
+        {loading && (
+          <div className="text-center py-12">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading motorcycles...</p>
+          </div>
+        )}
+
+        {/* Content */}
+        {!loading && (
+          <>
+            {motorcycles.length === 0 ? (
+              <div className="bg-white rounded-xl shadow-lg p-12 text-center">
+                <FaMotorcycle className="text-6xl text-gray-300 mx-auto mb-4" />
+                <h3 className="text-xl font-bold text-gray-800 mb-2">No Motorcycles Found</h3>
+                <p className="text-gray-600">Please try adjusting filters</p>
+              </div>
+            ) : (
+              <div>
+                {/* TABLE VIEW */}
+                {viewMode === 'table' ? (
+                  <div className="bg-white rounded-xl shadow-lg overflow-hidden mb-8">
+                    <div className="overflow-x-auto">
+                      <table className="min-w-full divide-y divide-gray-200">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th 
+                              className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
+                              onClick={() => handleSort('brand')}
+                            >
+                              <div className="flex items-center">
+                                Motorcycle
+                                {getSortIcon('brand')}
+                              </div>
+                            </th>
+                            <th 
+                              className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
+                              onClick={() => handleSort('model')}
+                            >
+                              <div className="flex items-center">
+                                Model
+                                {getSortIcon('model')}
+                              </div>
+                            </th>
+                            <th 
+                              className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
+                              onClick={() => handleSort('year')}
+                            >
+                              <div className="flex items-center">
+                                Year
+                                {getSortIcon('year')}
+                              </div>
+                            </th>
+                            <th 
+                              className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
+                              onClick={() => handleSort('engineCC')}
+                            >
+                              <div className="flex items-center">
+                                Engine
+                                {getSortIcon('engineCC')}
+                              </div>
+                            </th>
+                            <th 
+                              className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
+                              onClick={() => handleSort('price')}
+                            >
+                              <div className="flex items-center">
+                                Price
+                                {getSortIcon('price')}
+                              </div>
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              Stock
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              Actions
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-gray-200">
+                          {motorcycles.map((motorcycle) => (
+                            <tr key={motorcycle.id} className="hover:bg-gray-50">
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="flex items-center">
+                                  <div className="flex-shrink-0 h-12 w-16">
+                                    {motorcycle.image ? (
+                                      <img
+                                        className="h-12 w-16 object-cover rounded"
+                                        src={motorcycle.image}
+                                        alt={motorcycle.model}
+                                      />
+                                    ) : (
+                                      <div className="h-12 w-16 bg-gray-200 rounded flex items-center justify-center">
+                                        <FaMotorcycle className="text-gray-400" />
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="ml-4">
+                                    <div className="text-sm font-medium text-gray-900">
+                                      {motorcycle.brand}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="text-sm text-gray-900">{motorcycle.model}</div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <span className="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded-full">
+                                  {motorcycle.year}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="text-sm text-gray-900">{motorcycle.engineCC}cc</div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="text-sm font-bold text-gray-900">
+                                  {formatPrice(motorcycle.price)}
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                                  motorcycle.stock > 10 
+                                    ? 'bg-green-100 text-green-800' 
+                                    : motorcycle.stock > 0 
+                                    ? 'bg-yellow-100 text-yellow-800'
+                                    : 'bg-red-100 text-red-800'
+                                }`}>
+                                  {motorcycle.stock} units
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                <div className="flex space-x-2">
+                                  <button
+                                    onClick={() => handleViewDetails(motorcycle.id)}
+                                    className="text-blue-600 hover:text-blue-900"
+                                  >
+                                    <FaEye className="inline mr-1" />
+                                    View
+                                  </button>
+                                  <button
+                                    onClick={() => toggleFavorite(motorcycle.id)}
+                                    className={`${favorites.includes(motorcycle.id) ? 'text-red-600' : 'text-gray-400'} hover:text-red-900`}
+                                  >
+                                    <FaHeart className="inline mr-1" />
+                                    {favorites.includes(motorcycle.id) ? 'Favorited' : 'Favorite'}
+                                  </button>
+                                  <button
+                                    onClick={() => handleOrderNow(motorcycle.id)}
+                                    disabled={motorcycle.stock === 0}
+                                    className={`${motorcycle.stock === 0 ? 'text-gray-400' : 'text-green-600 hover:text-green-900'}`}
+                                  >
+                                    <FaShoppingCart className="inline mr-1" />
+                                    Order
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ) : (
+                  /* GRID VIEW */
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                    {motorcycles.map((motorcycle) => (
+                      <div key={motorcycle.id} className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+                        {/* Image */}
+                        <div className="h-48 bg-gray-200 flex items-center justify-center relative">
+                          {motorcycle.image ? (
+                            <img src={motorcycle.image} alt={motorcycle.brand} className="w-full h-full object-cover" />
+                          ) : (
+                            <FaMotorcycle className="text-5xl text-gray-400" />
+                          )}
+                          <button
+                            onClick={() => toggleFavorite(motorcycle.id)}
+                            className={`absolute top-3 right-3 p-2 rounded-full ${
+                              favorites.includes(motorcycle.id)
+                                ? 'bg-red-500 text-white'
+                                : 'bg-white text-gray-600'
+                            }`}
+                          >
+                            <FaHeart />
+                          </button>
+                        </div>
+
+                        {/* Content */}
+                        <div className="p-4">
+                          <h3 className="text-lg font-bold text-gray-800">{motorcycle.brand} {motorcycle.model}</h3>
+                          <p className="text-gray-500 text-sm">Year: {motorcycle.year} | {motorcycle.engineCC}cc</p>
+                          {motorcycle.description && <p className="text-gray-600 text-sm my-2">{motorcycle.description.substring(0, 50)}...</p>}
+                          
+                          <div className="my-3">
+                            <p className="text-gray-500 text-xs">Stock: {motorcycle.stock}</p>
+                            <p className="text-2xl font-bold text-blue-600">{formatPrice(motorcycle.price)}</p>
+                          </div>
+
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleViewDetails(motorcycle.id)}
+                              className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-800 py-2 px-4 rounded-lg text-sm"
+                            >
+                              <FaEye className="inline mr-1" />
+                              Details
+                            </button>
+                            <button
+                              onClick={() => handleOrderNow(motorcycle.id)}
+                              disabled={motorcycle.stock === 0}
+                              className={`flex-1 py-2 px-4 rounded-lg text-sm font-semibold ${
+                                motorcycle.stock === 0
+                                  ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                  : 'bg-blue-600 hover:bg-blue-700 text-white'
+                              }`}
+                            >
+                              <FaShoppingCart className="inline mr-1" />
+                              {motorcycle.stock === 0 ? 'Out of Stock' : 'Order'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Pagination */}
+                {pagination.pages > 1 && (
+                  <div className="flex justify-center items-center gap-2">
+                    <button
+                      onClick={() => setCurrentPage(currentPage - 1)}
+                      disabled={currentPage === 1}
+                      className={`px-4 py-2 rounded-lg ${currentPage === 1 ? 'bg-gray-300 text-gray-500' : 'bg-blue-600 text-white'}`}
+                    >
+                      Prev
+                    </button>
+
+                    {Array.from({ length: Math.min(5, pagination.pages) }, (_, i) => {
+                      let pageNum;
+                      if (pagination.pages <= 5) {
+                        pageNum = i + 1;
+                      } else {
+                        if (currentPage <= 3) pageNum = i + 1;
+                        else if (currentPage >= pagination.pages - 2) pageNum = pagination.pages - 4 + i;
+                        else pageNum = currentPage - 2 + i;
+                      }
+                      
+                      return (
+                        <button
+                          key={pageNum}
+                          onClick={() => setCurrentPage(pageNum)}
+                          className={`px-3 py-2 rounded-lg ${currentPage === pageNum ? 'bg-blue-600 text-white' : 'bg-gray-200'}`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      onClick={() => setCurrentPage(currentPage + 1)}
+                      disabled={currentPage === pagination.pages}
+                      className={`px-4 py-2 rounded-lg ${currentPage === pagination.pages ? 'bg-gray-300 text-gray-500' : 'bg-blue-600 text-white'}`}
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/router';
 import { useEffect } from 'react';
 import { FaMotorcycle, FaUser, FaShoppingBag, FaSignOutAlt, FaHeart } from 'react-icons/fa';
+import UserNavbar from '../../../src/components/Layout/UserNavbar';
 
 export default function UserDashboard() {
   const { data: session, status } = useSession();
@@ -26,41 +27,7 @@ export default function UserDashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Navigation */}
-      <nav className="bg-gradient-to-r from-blue-900 to-blue-800 text-white shadow-lg">
-        <div className="container mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2">
-                <FaMotorcycle className="text-2xl text-blue-300" />
-                <span className="text-xl font-bold">Motor<span className="text-blue-300">Rider</span></span>
-              </div>
-              <div className="hidden md:flex space-x-6">
-                <a href="/dashboard/user" className="text-blue-300 font-semibold">Dashboard</a>
-                <a href="/dashboard/user/profile" className="hover:text-blue-300">Profile</a>
-                <a href="/dashboard/user/my-orders" className="hover:text-blue-300">My Orders</a>
-                <a href="/dashboard/user/favorites" className="hover:text-blue-300">Favorites</a>
-              </div>
-            </div>
-            <div className="flex items-center space-x-4">
-              <div className="hidden md:block">
-                <span className="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-semibold">
-                  Rider
-                </span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <span className="text-sm">{session?.user?.email}</span>
-                <button
-                  onClick={() => signOut({ callbackUrl: '/dashboard/login' })}
-                  className="bg-blue-600 hover:bg-blue-700 text-white p-2 rounded-lg transition duration-300"
-                >
-                  <FaSignOutAlt />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </nav>
+      <UserNavbar />
 
       {/* Welcome Section */}
       <div className="container mx-auto px-6 py-8">
@@ -135,19 +102,27 @@ export default function UserDashboard() {
           </div>
         </div>
 
-        {/* Quick Actions */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-white rounded-xl shadow-lg p-6">
-            <h3 className="text-xl font-bold mb-4">Quick Links</h3>
-            <div className="space-y-3">
-              <button className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 px-4 rounded-lg">
-                Browse Motorcycles
-              </button>
-              <button className="w-full bg-gray-800 hover:bg-gray-900 text-white py-3 px-4 rounded-lg">
-                View My Profile
-              </button>
-              <button className="w-full bg-green-600 hover:bg-green-700 text-white py-3 px-4 rounded-lg">
-                Check Order Status
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="bg-white rounded-xl shadow-lg p-6">
+              <h3 className="text-xl font-bold mb-4">Quick Links</h3>
+              <div className="space-y-3">
+                <button 
+                  onClick={() => window.location.href = '/dashboard/user/motorcycles'}
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 px-4 rounded-lg"
+                >
+                  Browse Motorcycles
+                </button>
+                <button 
+                  onClick={() => window.location.href = '/dashboard/user/profile'}
+                  className="w-full bg-gray-800 hover:bg-gray-900 text-white py-3 px-4 rounded-lg"
+                >
+                  View My Profile
+                </button>
+                <button 
+                  onClick={() => window.location.href = '/dashboard/user/my-orders'}
+                  className="w-full bg-green-600 hover:bg-green-700 text-white py-3 px-4 rounded-lg"
+                >
+                  Check Order Status
               </button>
             </div>
           </div>
